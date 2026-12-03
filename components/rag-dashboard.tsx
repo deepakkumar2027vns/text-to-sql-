@@ -9,10 +9,10 @@ import {
   ArrowPathIcon,
   ArrowRightIcon,
   ArrowUpTrayIcon,
-  Bars3Icon,
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ChevronRightIcon,
+  ClockIcon,
   CircleStackIcon,
   CloudArrowUpIcon,
   Cog6ToothIcon,
@@ -30,6 +30,7 @@ import {
   ShieldCheckIcon,
   SparklesIcon,
   TrashIcon,
+  UserCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +58,12 @@ type ChatMessage = {
   content: string;
   citations?: Citation[];
   createdAt: string;
+};
+
+type ConversationSummary = {
+  id: string;
+  title: string;
+  updatedAt: string;
 };
 
 type MediaAsset = {
@@ -137,9 +144,13 @@ export function RagDashboard() {
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<"home" | "documents" | "media">("home");
-  const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+  const [activeView, setActiveView] = useState<"home" | "documents" | "history" | "media">("home");
   const [isFeedOpen, setIsFeedOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [openingConversationId, setOpeningConversationId] = useState<string | null>(null);
+  const [historyError, setHistoryError] = useState("");
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -157,6 +168,23 @@ export function RagDashboard() {
     const data = await responseData<{ documents: RagDocument[] }>(await fetch("/api/documents", { cache: "no-store" }));
     setDocuments(data.documents);
   }, []);
+
+  const refreshConversations = useCallback(async () => {
+    setIsLoadingHistory(true);
+    setHistoryError("");
+    try {
+      const data = await responseData<{ conversations: ConversationSummary[] }>(await fetch("/api/conversations", { cache: "no-store" }));
+      setConversations(data.conversations);
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "Conversation history could not be loaded.");
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeView === "history" && mode === "live") void refreshConversations();
+  }, [activeView, mode, refreshConversations]);
 
   useEffect(() => {
     let cancelled = false;
@@ -320,6 +348,30 @@ export function RagDashboard() {
     }
   };
 
+  const startNewChat = () => {
+    setMessages([]);
+    setConversationId(null);
+    setQuestion("");
+    setNotice("");
+    setActiveView("documents");
+  };
+
+  const openConversation = async (id: string) => {
+    setOpeningConversationId(id);
+    setHistoryError("");
+    try {
+      const data = await responseData<{ conversationId: string; messages: ChatMessage[] }>(await fetch(`/api/conversations/${id}`, { cache: "no-store" }));
+      setMessages(data.messages);
+      setConversationId(data.conversationId);
+      setQuestion("");
+      setActiveView("documents");
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "That conversation could not be opened.");
+    } finally {
+      setOpeningConversationId(null);
+    }
+  };
+
   const handleComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -337,24 +389,16 @@ export function RagDashboard() {
       <div className="atlas-frame relative mx-auto flex w-full max-w-[1720px] overflow-hidden rounded-none border border-[#2a2432] bg-white shadow-[0_30px_100px_rgba(32,20,45,.3)] sm:rounded-2xl">
         <aside className="atlas-rail flex w-[58px] shrink-0 flex-col items-center bg-[#17141d] py-4 text-white sm:w-[68px] sm:py-5" aria-label="Quick navigation">
           <button onClick={() => setActiveView("home")} aria-label="Atlas home" className="mb-8 grid size-9 place-items-center rounded-xl bg-[#8e7ad1] text-white shadow-[0_5px_18px_rgba(142,122,209,.25)]"><SparklesIcon className="size-[18px]" /></button>
-          <button onClick={() => setIsNavigationOpen((open) => !open)} aria-label={isNavigationOpen ? "Close main navigation" : "Open main navigation"} aria-expanded={isNavigationOpen} aria-controls="main-navigation" title={isNavigationOpen ? "Close navigation" : "Open navigation"} className="mb-3 grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white">{isNavigationOpen ? <XMarkIcon className="size-[17px]" /> : <Bars3Icon className="size-[17px]" />}</button>
           <div className="flex flex-1 flex-col items-center gap-2">
             <button onClick={() => setActiveView("home")} aria-label="Home" title="Home" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "home" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><HomeIcon className="size-[17px]" /></button>
-            <button onClick={() => setActiveView("documents")} aria-label="Projects" title="Projects" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "documents" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><RectangleStackIcon className="size-[17px]" /></button>
+            <button onClick={startNewChat} aria-label="New chat" title="New" className="grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white"><PlusIcon className="size-[18px]" /></button>
+            <button onClick={() => setActiveView("history")} aria-label="History" title="History" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "history" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><ClockIcon className="size-[17px]" /></button>
             <button onClick={() => setActiveView("media")} aria-label="Media library" title="Media library" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "media" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><PhotoIcon className="size-[17px]" /></button>
           </div>
-          <Link href="/setup" aria-label="Settings" title="Settings" className="grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white"><Cog6ToothIcon className="size-[17px]" /></Link>
-        </aside>
-        <aside id="main-navigation" className={`${isNavigationOpen ? "absolute inset-y-0 left-[58px] z-30 flex shadow-2xl sm:left-[68px] lg:static lg:z-auto lg:shadow-none" : "hidden"} w-[205px] shrink-0 flex-col bg-[#211d28] px-4 py-6 text-white`} aria-label="Main navigation">
-          <Link href="/" className="mb-9 flex items-center gap-2.5 px-2"><span className="grid size-8 place-items-center rounded-xl bg-[#8e7ad1] text-white"><SparklesIcon className="size-4" /></span><span className="text-[17px] font-semibold tracking-[-0.04em]">Atlas<span className="text-[#aa98e8]">.ai</span></span></Link>
-          <p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[.17em] text-[#827b8d]">Workspace</p>
-          <nav className="space-y-1" aria-label="Workspace navigation">
-            <button onClick={() => setActiveView("home")} className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[11px] transition ${activeView === "home" ? "bg-[#373141] text-white" : "text-[#b4adbf] hover:bg-white/[0.06] hover:text-white"}`}><HomeIcon className="size-4" />Home</button>
-            <button onClick={() => setActiveView("documents")} className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[11px] transition ${activeView === "documents" ? "bg-[#373141] text-white" : "text-[#b4adbf] hover:bg-white/[0.06] hover:text-white"}`}><RectangleStackIcon className="size-4" />Projects<span className="ml-auto text-[#817a8c]">⌄</span></button>
-            <button onClick={() => setActiveView("documents")} className="flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[11px] text-[#b4adbf] transition hover:bg-white/[0.06] hover:text-white"><ChatBubbleLeftRightIcon className="size-4" />Assistant</button>
-            <button onClick={() => setActiveView("media")} className={`flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[11px] transition ${activeView === "media" ? "bg-[#373141] text-white" : "text-[#b4adbf] hover:bg-white/[0.06] hover:text-white"}`}><PhotoIcon className="size-4" />Media library</button>
-          </nav>
-          <div className="mt-auto border-t border-white/[0.08] pt-4"><Link href="/setup" className="flex h-10 items-center gap-3 rounded-lg px-3 text-[11px] text-[#b4adbf] transition hover:bg-white/[0.06] hover:text-white"><Cog6ToothIcon className="size-4" />Settings</Link><p className="mt-4 px-3 text-[9px] text-[#827b8d]">Private knowledge workspace</p></div>
+          <div className="relative mt-auto">
+            <button onClick={() => setIsProfileOpen((open) => !open)} aria-label="Profile" aria-expanded={isProfileOpen} title="Profile" className="grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white"><UserCircleIcon className="size-[19px]" /></button>
+            {isProfileOpen && <div className="absolute bottom-0 left-[calc(100%+12px)] z-50 w-48 rounded-xl border border-white/[0.1] bg-[#211d28] p-3 text-white shadow-xl"><p className="text-[10px] font-semibold">Profile</p><p className="mt-1 truncate text-[9px] text-[#aaa3b4]">{userLabel}</p><div className="mt-2"><StatusDot mode={mode} /></div><Link href={mode === "live" ? "/auth/sign-out" : mode === "auth" ? "/auth/sign-in" : "/setup"} onClick={() => setIsProfileOpen(false)} className="mt-3 flex h-8 items-center justify-center rounded-lg bg-white/[0.08] text-[9px] font-medium text-white transition hover:bg-white/[0.14]">{mode === "live" ? "Sign out" : mode === "auth" ? "Sign in" : "Connect services"}<ArrowRightIcon className="ml-1 size-3" /></Link></div>}
+          </div>
         </aside>
         <div className="atlas-content thin-scrollbar min-w-0 flex-1 bg-[#fcfbfe] text-[#24212c]">
           {activeView === "home" ? (
@@ -373,6 +417,26 @@ export function RagDashboard() {
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[9px] text-[#9993a1]"><span className="flex items-center gap-1.5"><ShieldCheckIcon className="size-3.5 text-[#61a88f]" /> Your files stay private to this workspace.</span><span>{documentCount} searchable {documentCount === 1 ? "source" : "sources"}</span></div>
               </section>
               <footer className="border-t border-[#eeebf2] px-5 py-4 text-[9px] text-[#a19ba9] sm:px-8">Atlas workspace <span className="mx-1.5">·</span> RAG powered by Gemini</footer>
+            </div>
+          ) : activeView === "history" ? (
+            <div className="atlas-home flex min-h-full flex-col">
+              <header className="flex h-[68px] items-center justify-between border-b border-[#eeebf2] px-5 sm:px-8">
+                <div><p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[#96909e]">Workspace / History</p><p className="mt-1 text-[11px] font-medium text-[#4d4855]">Saved conversations</p></div>
+                <button onClick={() => void refreshConversations()} disabled={mode !== "live" || isLoadingHistory} className="flex h-8 items-center gap-1.5 rounded-lg border border-[#ebe8f0] bg-white px-2.5 text-[10px] font-medium text-[#7667a4] transition hover:bg-[#f4f1f8] disabled:opacity-50"><ArrowPathIcon className={`size-3 ${isLoadingHistory ? "animate-spin" : ""}`} />Refresh</button>
+              </header>
+              <section className="flex-1 px-5 py-7 sm:px-8 sm:py-9 xl:px-10">
+                <div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-[10px] font-semibold uppercase tracking-[.17em] text-[#8a78c2]">Your Atlas workspace</p><h1 className="text-[25px] font-semibold leading-tight tracking-[-.045em] text-[#27232f] sm:text-[31px]">Conversation history</h1><p className="mt-2 text-[12px] leading-5 text-[#817b89]">Pick up where you left off.</p></div><button onClick={startNewChat} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#7866b6] px-3.5 text-[10px] font-semibold text-white transition hover:bg-[#66539f]"><PlusIcon className="size-3.5" />New chat</button></div>
+                {historyError && <p role="alert" className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-[10px] text-rose-700">{historyError}</p>}
+                {mode !== "live" ? (
+                  <div className="rounded-xl border border-dashed border-[#e2ddea] bg-white px-5 py-12 text-center"><ClockIcon className="mx-auto size-8 text-[#aaa1bd]" /><h2 className="mt-3 text-[13px] font-semibold text-[#302c38]">Sign in to view your history</h2><p className="mx-auto mt-1 max-w-sm text-[10px] leading-5 text-[#938d9b]">Saved conversations are private to your account and appear here when your workspace is connected.</p><Link href={mode === "auth" ? "/auth/sign-in" : "/setup"} className="mt-4 inline-flex h-8 items-center rounded-lg bg-[#7866b6] px-3 text-[10px] font-semibold text-white">{mode === "auth" ? "Sign in" : "Connect services"}</Link></div>
+                ) : isLoadingHistory && conversations.length === 0 ? (
+                  <div className="rounded-xl border border-[#eae7ef] bg-white px-5 py-12 text-center text-[10px] text-[#938d9b]"><ArrowPathIcon className="mx-auto mb-2 size-4 animate-spin text-[#8a78c2]" />Loading conversations…</div>
+                ) : conversations.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#e2ddea] bg-white px-5 py-12 text-center"><ChatBubbleLeftRightIcon className="mx-auto size-8 text-[#aaa1bd]" /><h2 className="mt-3 text-[13px] font-semibold text-[#302c38]">No conversations yet</h2><p className="mt-1 text-[10px] text-[#938d9b]">Start a new chat and it will show up here.</p></div>
+                ) : (
+                  <div className="space-y-2">{conversations.map((conversation) => <button key={conversation.id} onClick={() => void openConversation(conversation.id)} disabled={openingConversationId !== null} className="flex w-full items-center gap-3 rounded-xl border border-[#eae7ef] bg-white p-3.5 text-left transition hover:border-[#d8d1e7] hover:shadow-[0_8px_22px_rgba(44,32,64,.06)] disabled:opacity-60"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f2fb] text-[#5594c5]">{openingConversationId === conversation.id ? <ArrowPathIcon className="size-4 animate-spin" /> : <ChatBubbleLeftRightIcon className="size-4" />}</span><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-semibold text-[#37323e]">{conversation.title}</span><span className="mt-1 block text-[9px] text-[#a19ba9]">{formatRelativeDate(conversation.updatedAt)}</span></span><ChevronRightIcon className="size-4 shrink-0 text-[#b6b0bc]" /></button>)}</div>
+                )}
+              </section>
             </div>
           ) : (
           <div className="atlas-library mx-auto min-h-full w-full max-w-[1600px] px-4 pb-10 sm:px-7 lg:px-10">
