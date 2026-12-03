@@ -9,6 +9,7 @@ import {
   ArrowPathIcon,
   ArrowRightIcon,
   ArrowUpTrayIcon,
+  Bars3Icon,
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ChevronRightIcon,
@@ -137,6 +138,8 @@ export function RagDashboard() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<"home" | "documents" | "media">("home");
+  const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+  const [isFeedOpen, setIsFeedOpen] = useState(false);
   const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -331,9 +334,10 @@ export function RagDashboard() {
 
   return (
     <main className="atlas-page p-0 sm:p-2 lg:p-4">
-      <div className="atlas-frame mx-auto flex w-full max-w-[1720px] overflow-hidden rounded-none border border-[#2a2432] bg-white shadow-[0_30px_100px_rgba(32,20,45,.3)] sm:rounded-2xl">
+      <div className="atlas-frame relative mx-auto flex w-full max-w-[1720px] overflow-hidden rounded-none border border-[#2a2432] bg-white shadow-[0_30px_100px_rgba(32,20,45,.3)] sm:rounded-2xl">
         <aside className="atlas-rail flex w-[58px] shrink-0 flex-col items-center bg-[#17141d] py-4 text-white sm:w-[68px] sm:py-5" aria-label="Quick navigation">
           <button onClick={() => setActiveView("home")} aria-label="Atlas home" className="mb-8 grid size-9 place-items-center rounded-xl bg-[#8e7ad1] text-white shadow-[0_5px_18px_rgba(142,122,209,.25)]"><SparklesIcon className="size-[18px]" /></button>
+          <button onClick={() => setIsNavigationOpen((open) => !open)} aria-label={isNavigationOpen ? "Close main navigation" : "Open main navigation"} aria-expanded={isNavigationOpen} aria-controls="main-navigation" title={isNavigationOpen ? "Close navigation" : "Open navigation"} className="mb-3 grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white">{isNavigationOpen ? <XMarkIcon className="size-[17px]" /> : <Bars3Icon className="size-[17px]" />}</button>
           <div className="flex flex-1 flex-col items-center gap-2">
             <button onClick={() => setActiveView("home")} aria-label="Home" title="Home" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "home" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><HomeIcon className="size-[17px]" /></button>
             <button onClick={() => setActiveView("documents")} aria-label="Projects" title="Projects" className={`grid size-9 place-items-center rounded-xl transition ${activeView === "documents" ? "bg-white/[0.12] text-white" : "text-[#a7a0b2] hover:bg-white/[0.07] hover:text-white"}`}><RectangleStackIcon className="size-[17px]" /></button>
@@ -341,7 +345,7 @@ export function RagDashboard() {
           </div>
           <Link href="/setup" aria-label="Settings" title="Settings" className="grid size-9 place-items-center rounded-xl text-[#a7a0b2] transition hover:bg-white/[0.07] hover:text-white"><Cog6ToothIcon className="size-[17px]" /></Link>
         </aside>
-        <aside className="hidden w-[205px] shrink-0 flex-col bg-[#211d28] px-4 py-6 text-white lg:flex" aria-label="Main navigation">
+        <aside id="main-navigation" className={`${isNavigationOpen ? "absolute inset-y-0 left-[58px] z-30 flex shadow-2xl sm:left-[68px] lg:static lg:z-auto lg:shadow-none" : "hidden"} w-[205px] shrink-0 flex-col bg-[#211d28] px-4 py-6 text-white`} aria-label="Main navigation">
           <Link href="/" className="mb-9 flex items-center gap-2.5 px-2"><span className="grid size-8 place-items-center rounded-xl bg-[#8e7ad1] text-white"><SparklesIcon className="size-4" /></span><span className="text-[17px] font-semibold tracking-[-0.04em]">Atlas<span className="text-[#aa98e8]">.ai</span></span></Link>
           <p className="mb-2 px-3 text-[9px] font-semibold uppercase tracking-[.17em] text-[#827b8d]">Workspace</p>
           <nav className="space-y-1" aria-label="Workspace navigation">
@@ -355,7 +359,7 @@ export function RagDashboard() {
         <div className="atlas-content thin-scrollbar min-w-0 flex-1 bg-[#fcfbfe] text-[#24212c]">
           {activeView === "home" ? (
             <div className="atlas-home flex min-h-full flex-col">
-              <header className="flex h-[68px] items-center justify-between border-b border-[#eeebf2] px-5 sm:px-8"><div><p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[#96909e]">Workspace / Overview</p><p className="mt-1 text-[11px] font-medium text-[#4d4855]">Welcome back</p></div><div className="flex items-center gap-3"><StatusDot mode={mode} />{mode === "auth" || mode === "live" ? <Link href={mode === "auth" ? "/auth/sign-in" : "/auth/sign-out"} className="flex items-center gap-2 rounded-full border border-[#ebe8f0] bg-white py-1 pl-1 pr-3 text-[10px] font-medium text-[#514c59] shadow-sm"><span className="grid size-7 place-items-center rounded-full bg-[#eeeafa] text-[#7765b5]">{mode === "live" ? userLabel.slice(0, 1).toUpperCase() : "↗"}</span><span className="hidden sm:inline">{mode === "live" ? userLabel : "Sign in"}</span></Link> : <Link href="/setup" className="rounded-lg bg-[#7866b6] px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-[#66539f]">Connect services</Link>}</div></header>
+              <header className="flex h-[68px] items-center justify-between border-b border-[#eeebf2] px-5 sm:px-8"><div><p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[#96909e]">Workspace / Overview</p><p className="mt-1 text-[11px] font-medium text-[#4d4855]">Welcome back</p></div><div className="flex items-center gap-3"><button onClick={() => setIsFeedOpen((open) => !open)} aria-label={isFeedOpen ? "Close workspace feed" : "Open workspace feed"} aria-expanded={isFeedOpen} aria-controls="workspace-feed" className="hidden h-8 items-center gap-1 rounded-lg border border-[#ebe8f0] bg-white px-2.5 text-[10px] font-medium text-[#7667a4] transition hover:bg-[#f4f1f8] xl:flex"><ChevronRightIcon className={`size-3 transition-transform ${isFeedOpen ? "rotate-180" : ""}`} />Feed</button><StatusDot mode={mode} />{mode === "auth" || mode === "live" ? <Link href={mode === "auth" ? "/auth/sign-in" : "/auth/sign-out"} className="flex items-center gap-2 rounded-full border border-[#ebe8f0] bg-white py-1 pl-1 pr-3 text-[10px] font-medium text-[#514c59] shadow-sm"><span className="grid size-7 place-items-center rounded-full bg-[#eeeafa] text-[#7765b5]">{mode === "live" ? userLabel.slice(0, 1).toUpperCase() : "↗"}</span><span className="hidden sm:inline">{mode === "live" ? userLabel : "Sign in"}</span></Link> : <Link href="/setup" className="rounded-lg bg-[#7866b6] px-3 py-2 text-[10px] font-semibold text-white transition hover:bg-[#66539f]">Connect services</Link>}</div></header>
               <section className="flex-1 px-5 py-7 sm:px-8 sm:py-9 xl:px-10">
                 <div className="mb-7 flex items-start justify-between gap-4"><div><p className="mb-2 text-[10px] font-semibold uppercase tracking-[.17em] text-[#8a78c2]">Your Atlas workspace</p><h1 className="max-w-xl text-[25px] font-semibold leading-tight tracking-[-.045em] text-[#27232f] sm:text-[31px]">What would you like to work on today?</h1><p className="mt-2 max-w-lg text-[12px] leading-5 text-[#817b89]">Choose a space to pick up where you left off, or start a new conversation with your files.</p></div><button onClick={() => setActiveView("documents")} aria-label="Start a new project" className="mt-1 hidden size-10 shrink-0 place-items-center rounded-full bg-[#7866b6] text-white shadow-[0_8px_20px_rgba(120,102,182,.24)] transition hover:scale-105 sm:grid"><PlusIcon className="size-5" /></button></div>
                 {loadError && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-[10px] text-amber-800">{loadError}</p>}
@@ -577,7 +581,7 @@ export function RagDashboard() {
           </div>
           )}
         </div>
-        {activeView === "home" && <aside className="hidden w-[282px] shrink-0 border-l border-[#eeebf2] bg-[#fcfbfe] px-5 py-6 xl:block" aria-label="Workspace feed">
+        {activeView === "home" && <aside id="workspace-feed" className={`${isFeedOpen ? "hidden xl:flex" : "hidden"} w-[282px] shrink-0 flex-col border-l border-[#eeebf2] bg-[#fcfbfe] px-5 py-6`} aria-label="Workspace feed">
           <div className="flex items-center justify-between"><div><h2 className="text-[14px] font-semibold text-[#302c38]">Feed</h2><p className="mt-1 text-[9px] text-[#96909e]">Your workspace at a glance</p></div><button onClick={() => { setLoadError(""); if (mode === "live") void refreshDocuments().catch((error) => setLoadError(error instanceof Error ? error.message : "Could not refresh the library.")); else setLoadError("Connect services to refresh your workspace activity."); }} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f0edf7] px-2.5 text-[9px] font-medium text-[#7667a4] transition hover:bg-[#e6e0f2]"><ArrowPathIcon className="size-3" />Refresh</button></div>
           <div className="relative mt-6 overflow-hidden rounded-xl bg-gradient-to-br from-[#477c57] via-[#527c61] to-[#253d35] p-4 text-white shadow-[0_8px_20px_rgba(45,83,59,.12)]"><div className="pointer-events-none absolute -right-8 -top-10 size-36 rounded-full bg-[#c5df67]/35 blur-2xl" /><div className="pointer-events-none absolute bottom-[-34px] right-7 size-24 rounded-full bg-[#d7ed7b]/20 blur-xl" /><div className="relative"><span className="inline-flex rounded-full border border-white/20 bg-white/10 px-2 py-1 text-[8px] font-medium text-white/85"><SparklesIcon className="mr-1 size-3" />Atlas workspace</span><h3 className="mt-3 text-[15px] font-semibold leading-5">Your knowledge space is ready</h3><p className="mt-1.5 text-[9px] leading-4 text-white/75">Bring your files together and find the answers that matter.</p><button onClick={() => setActiveView("documents")} className="mt-3 rounded-lg bg-[#d5ee69] px-3 py-2 text-[9px] font-semibold text-[#293125] transition hover:bg-[#e1f68d]">Open workspace</button></div></div>
           <div className="mt-6 flex items-center justify-between"><h3 className="text-[10px] font-semibold text-[#37323e]">Recent documents</h3><button onClick={() => setActiveView("documents")} className="text-[9px] font-medium text-[#8573ba] hover:text-[#5e4c91]">View all</button></div>
