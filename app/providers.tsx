@@ -18,7 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
       replace={router.replace}
       onSessionChange={() => router.refresh()}
       emailOTP
-      social={{ providers: ["google"] }}
+      social={{ providers: ["google", "github"] }}
       redirectTo="/"
       Link={Link}
     >
